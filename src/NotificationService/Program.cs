@@ -31,8 +31,10 @@ builder.Services.AddCors(options =>
     });
 });
 
-// Background RabbitMQ consumer
-builder.Services.AddHostedService<RabbitMqNotificationConsumer>();
+// SignalR dispatcher & Background RabbitMQ consumer
+builder.Services.AddSingleton<SignalRNotificationDispatcher>();
+builder.Services.AddSingleton<RabbitMqNotificationConsumer>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<RabbitMqNotificationConsumer>());
 
 var app = builder.Build();
 

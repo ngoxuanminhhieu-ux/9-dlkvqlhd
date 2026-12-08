@@ -68,10 +68,14 @@ PTUDPT-DA/
 │   │   ├── HUONG_DAN_TUAN_3.md         # Báo cáo kỹ thuật triển khai API tuần 3
 │   │   ├── KET_QUA_KIEM_THU_TUAN_3.md  # Báo cáo kết quả kiểm thử tự động
 │   │   └── postman/                    # Collection Postman tuần 3
-│   └── tuan-4/
-│       ├── TICH_HOP_RABBITMQ_CHUYEN_SAU.md  # Tài liệu tích hợp RabbitMQ kiên cố
-│       ├── KIEM_CHUNG_THONG_DIEP_WEB_MANAGEMENT.md # Kiểm chứng qua RabbitMQ UI
-│       └── postman/                    # Collection Postman tuần 4
+│   ├── tuan-4/
+│   │   ├── TICH_HOP_RABBITMQ_CHUYEN_SAU.md  # Tài liệu tích hợp RabbitMQ kiên cố
+│   │   ├── KIEM_CHUNG_THONG_DIEP_WEB_MANAGEMENT.md # Kiểm chứng qua RabbitMQ UI
+│   │   └── postman/                    # Collection Postman tuần 4
+│   ├── tuan-5/
+│   │   └── QUEUE_WORKER_TUAN_5.md      # Báo cáo Queue Worker & cấp số tự động (Idempotent + Lock)
+│   └── tuan-6/
+│       └── NOTIFICATION_SERVICE_SIGNALR_TUAN_6.md # Báo cáo Notification Service & SignalR Realtime
 ├── postman/
 │   └── ClinicQueue_API_Collection.json # Bộ test Postman tự động toàn diện
 ├── src/
@@ -94,11 +98,16 @@ PTUDPT-DA/
 │       ├── css/style.css               # Thiết kế giao diện hiện đại
 │       └── js/                         # Logic tương tác REST API & SignalR Client
 └── tests/
-    └── AppointmentApi.Tests/           # Bộ kiểm thử tự động xUnit (19/19 tests passed)
-        ├── DoctorsControllerTests.cs
-        ├── AppointmentsControllerTests.cs
-        ├── QueuesControllerTests.cs
-        └── RabbitMqDiagnosticsControllerTests.cs
+    ├── AppointmentApi.Tests/           # Bộ kiểm thử tự động Appointment API (19/19 tests passed)
+    │   ├── DoctorsControllerTests.cs
+    │   ├── AppointmentsControllerTests.cs
+    │   ├── QueuesControllerTests.cs
+    │   └── RabbitMqDiagnosticsControllerTests.cs
+    ├── QueueWorker.Tests/              # Bộ kiểm thử Queue Worker (7/7 tests passed)
+    │   └── QueueMessageProcessorTests.cs
+    └── NotificationService.Tests/      # Bộ kiểm thử Notification Service & SignalR (7/7 tests passed)
+        ├── QueueNotificationHubTests.cs
+        └── SignalRNotificationDispatcherTests.cs
 ```
 
 ---

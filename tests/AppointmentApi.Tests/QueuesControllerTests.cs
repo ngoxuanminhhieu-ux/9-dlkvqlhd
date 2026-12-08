@@ -111,7 +111,7 @@ public class QueuesControllerTests : IDisposable
     public async Task CallNext_WhenWaitingPatientExists_AdvancesQueueAndPublishesEvent()
     {
         // Act
-        var result = await _controller.CallNext(1);
+        var result = await _controller.CallNext(1, null);
 
         // Assert
         var okResult = Assert.IsType<OkObjectResult>(result);
@@ -141,7 +141,7 @@ public class QueuesControllerTests : IDisposable
     public async Task CompleteServing_WhenServingExists_MarksCompletedAndClearsServing()
     {
         // Act
-        var result = await _controller.CompleteServing(1);
+        var result = await _controller.CompleteServing(1, null);
 
         // Assert
         var okResult = Assert.IsType<OkObjectResult>(result);

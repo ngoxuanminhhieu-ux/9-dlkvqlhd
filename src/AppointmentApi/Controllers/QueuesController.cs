@@ -90,7 +90,7 @@ public class QueuesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> CallNext(int doctorId, [FromBody] NextQueueRequest? request = null)
+    public async Task<IActionResult> CallNext(int doctorId, [FromBody] NextQueueRequest? request)
     {
         var doctor = await _context.Doctors.FindAsync(doctorId);
         if (doctor == null)
@@ -199,7 +199,7 @@ public class QueuesController : ControllerBase
     [HttpPost("{doctorId:int}/complete")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> CompleteServing(int doctorId, [FromBody] NextQueueRequest? request = null)
+    public async Task<IActionResult> CompleteServing(int doctorId, [FromBody] NextQueueRequest? request)
     {
         var doctor = await _context.Doctors.FindAsync(doctorId);
         if (doctor == null)
@@ -269,7 +269,7 @@ public class QueuesController : ControllerBase
     [HttpPost("{doctorId:int}/noshow")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> MarkNoShow(int doctorId, [FromBody] NextQueueRequest? request = null)
+    public async Task<IActionResult> MarkNoShow(int doctorId, [FromBody] NextQueueRequest? request)
     {
         var doctor = await _context.Doctors.FindAsync(doctorId);
         if (doctor == null)
@@ -333,3 +333,4 @@ public class QueuesController : ControllerBase
         });
     }
 }
+

@@ -1,17 +1,17 @@
 using System.Text;
 using System.Text.Json;
-using Npgsql;
+using QueueWorker.Services;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 using Shared.Contracts;
-using Shared.Enums;
 
 namespace QueueWorker;
 
-public class Worker : BackgroundService
+public class Worker : BackgroundService, IQueueEventPublisher
 {
     private readonly ILogger<Worker> _logger;
     private readonly IConfiguration _configuration;
+    private readonly QueueMessageProcessor _processor;
     private IConnection? _connection;
     private IModel? _channel;
 
@@ -23,10 +23,14 @@ public class Worker : BackgroundService
     private const string DlqQueue = "queue.dlq";
     private const string DlqRoutingKey = "queue.failed";
 
-    public Worker(ILogger<Worker> logger, IConfiguration configuration)
+    public Worker(
+        ILogger<Worker> logger,
+        IConfiguration configuration,
+        QueueMessageProcessor processor)
     {
         _logger = logger;
         _configuration = configuration;
+        _processor = processor;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -59,46 +63,11 @@ public class Worker : BackgroundService
                 {
                     _logger.LogInformation(">>> [QUEUE WORKER] Tiếp nhận yêu cầu cấp số mới! DeliveryTag: {Tag}", ea.DeliveryTag);
 
-                    var requestedEvent = JsonSerializer.Deserialize<AppointmentRequestedEvent>(message, new JsonSerializerOptions
-                    {
-                        PropertyNameCaseInsensitive = true
-                    });
-
-                    if (requestedEvent != null)
-                    {
-                        var data = requestedEvent.Data;
-                        _logger.LogInformation("[QUEUE WORKER] Đang xử lý cấp số cho Bệnh nhân '{Patient}' khám tại {Room} ({Doctor})...",
-                            data.PatientName, data.RoomNumber, data.DoctorName);
-
-                        // 1. Sinh số thứ tự mới và lưu CSDL
-                        var assignedNumber = await AssignQueueNumberInDatabaseAsync(data.AppointmentId, data.DoctorId);
-
-                        _logger.LogInformation(">>> [CẤP SỐ THÀNH CÔNG] Lịch hẹn {ApptId} được cấp SỐ THỨ TỰ #{Num:D2} (Phòng: {Room})",
-                            data.AppointmentId, assignedNumber, data.RoomNumber);
-
-                        // 2. Publish sự kiện QueueNumberAssignedEvent lên RabbitMQ để Notification Service đẩy realtime cho bệnh nhân
-                        PublishQueueAssignedEvent(new QueueNumberAssignedEvent
-                        {
-                            CorrelationId = data.AppointmentId,
-                            Data = new QueueNumberAssignedData
-                            {
-                                AppointmentId = data.AppointmentId,
-                                PatientId = data.PatientId,
-                                PatientName = data.PatientName,
-                                DoctorId = data.DoctorId,
-                                DoctorName = data.DoctorName,
-                                RoomNumber = data.RoomNumber,
-                                QueueNumber = assignedNumber,
-                                Status = AppointmentStatus.Confirmed,
-                                Message = $"Bạn đã được cấp số thứ tự #{assignedNumber:D2} khám tại {data.RoomNumber} ({data.DoctorName})",
-                                AssignedAt = DateTime.UtcNow
-                            }
-                        });
-                    }
+                    await _processor.ProcessMessageAsync(message, this, stoppingToken);
 
                     // Gửi xác nhận xử lý thành công (Manual Ack)
                     _channel.BasicAck(deliveryTag: ea.DeliveryTag, multiple: false);
-                    _logger.LogInformation("<<< [QUEUE WORKER] Đã gửi BasicAck hoàn tất cấp số!");
+                    _logger.LogInformation("<<< [QUEUE WORKER] Đã gửi BasicAck hoàn tất xử lý message!");
                 }
                 catch (Exception ex)
                 {
@@ -108,7 +77,7 @@ public class Worker : BackgroundService
             };
 
             _channel.BasicConsume(queue: QueueName, autoAck: false, consumer: consumer);
-            _logger.LogInformation("Queue Worker đã bắt đầu lắng nghe hàng đợi '{QueueName}'...", QueueName);
+            _logger.LogInformation("Queue Worker đã bắt đầu lắng nghe hàng đợi '{QueueName}' (PrefetchCount = 1)...", QueueName);
         }
 
         while (!stoppingToken.IsCancellationRequested)
@@ -117,78 +86,29 @@ public class Worker : BackgroundService
         }
     }
 
-    private async Task<int> AssignQueueNumberInDatabaseAsync(Guid appointmentId, int doctorId)
-    {
-        var connectionString = _configuration.GetConnectionString("DefaultConnection")
-            ?? "Host=localhost;Port=5432;Database=clinic_queue_db;Username=postgres;Password=postgres";
-
-        await using var conn = new NpgsqlConnection(connectionString);
-        await conn.OpenAsync();
-
-        // Lấy số thứ tự lớn nhất hiện tại của bác sĩ trong ngày hôm nay
-        var queryMaxSql = @"
-            SELECT COALESCE(MAX(queue_number), 0) + 1 
-            FROM appointments 
-            WHERE doctor_id = @doctorId 
-              AND DATE(created_at) = CURRENT_DATE 
-              AND queue_number IS NOT NULL";
-
-        int nextQueueNumber = 1;
-        await using (var cmd = new NpgsqlCommand(queryMaxSql, conn))
-        {
-            cmd.Parameters.AddWithValue("doctorId", doctorId);
-            var result = await cmd.ExecuteScalarAsync();
-            if (result != null && int.TryParse(result.ToString(), out var num))
-            {
-                nextQueueNumber = num;
-            }
-        }
-
-        // Cập nhật appointment sang Confirmed với queue_number vừa sinh
-        var updateSql = @"
-            UPDATE appointments 
-            SET queue_number = @queueNumber, status = 'Confirmed', updated_at = CURRENT_TIMESTAMP
-            WHERE id = @id";
-
-        await using (var cmd = new NpgsqlCommand(updateSql, conn))
-        {
-            cmd.Parameters.AddWithValue("queueNumber", nextQueueNumber);
-            cmd.Parameters.AddWithValue("id", appointmentId);
-            await cmd.ExecuteNonQueryAsync();
-        }
-
-        // Ghi nhật ký vào queue_logs
-        var logSql = @"
-            INSERT INTO queue_logs (doctor_id, appointment_id, queue_number, from_status, to_status, action, changed_by, notes)
-            VALUES (@doctorId, @appointmentId, @queueNumber, 'Pending', 'Confirmed', 'QueueAssigned', 'QueueWorker', 'Cấp số thứ tự tự động qua RabbitMQ')";
-
-        await using (var cmd = new NpgsqlCommand(logSql, conn))
-        {
-            cmd.Parameters.AddWithValue("doctorId", doctorId);
-            cmd.Parameters.AddWithValue("appointmentId", appointmentId);
-            cmd.Parameters.AddWithValue("queueNumber", nextQueueNumber);
-            await cmd.ExecuteNonQueryAsync();
-        }
-
-        return nextQueueNumber;
-    }
-
-    private void PublishQueueAssignedEvent(QueueNumberAssignedEvent ev)
+    public void PublishQueueNumberAssigned(QueueNumberAssignedEvent ev)
     {
         try
         {
+            if (_channel == null || !_channel.IsOpen)
+            {
+                _logger.LogWarning("Channel RabbitMQ chưa sẵn sàng để publish QueueNumberAssignedEvent.");
+                return;
+            }
+
             var json = JsonSerializer.Serialize(ev, new JsonSerializerOptions
             {
                 PropertyNamingPolicy = JsonNamingPolicy.CamelCase
             });
             var body = Encoding.UTF8.GetBytes(json);
 
-            var props = _channel!.CreateBasicProperties();
+            var props = _channel.CreateBasicProperties();
             props.Persistent = true;
             props.DeliveryMode = 2;
             props.ContentType = "application/json";
             props.Type = nameof(QueueNumberAssignedEvent);
             props.CorrelationId = ev.CorrelationId.ToString();
+            props.MessageId = ev.EventId.ToString();
             props.Timestamp = new AmqpTimestamp(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
 
             _channel.BasicPublish(
@@ -197,7 +117,7 @@ public class Worker : BackgroundService
                 basicProperties: props,
                 body: body);
 
-            _logger.LogInformation(">>> [QUEUE WORKER] Đã publish 'QueueNumberAssignedEvent' cho Bệnh nhân {Patient} (Số #{Num})",
+            _logger.LogInformation(">>> [QUEUE WORKER] Đã publish 'QueueNumberAssignedEvent' cho Bệnh nhân {Patient} (Số #{Num:D2})",
                 ev.Data.PatientName, ev.Data.QueueNumber);
         }
         catch (Exception ex)
@@ -219,11 +139,16 @@ public class Worker : BackgroundService
             Port = port,
             UserName = username,
             Password = password,
+            AutomaticRecoveryEnabled = true,
+            NetworkRecoveryInterval = TimeSpan.FromSeconds(5),
             RequestedConnectionTimeout = TimeSpan.FromSeconds(5)
         };
 
         _connection = factory.CreateConnection();
         _channel = _connection.CreateModel();
+
+        // Xử lý tuần tự 1 message mỗi lần để đảm bảo thứ tự & backpressure
+        _channel.BasicQos(prefetchSize: 0, prefetchCount: 1, global: false);
 
         // 1. Khai báo DLX & DLQ
         _channel.ExchangeDeclare(DlxExchange, ExchangeType.Direct, durable: true, autoDelete: false);
@@ -248,11 +173,7 @@ public class Worker : BackgroundService
             arguments: queueArgs);
 
         _channel.QueueBind(QueueName, ExchangeName, RoutingKey);
-
-        // 4. Phân phối công bằng (Prefetch = 1)
-        _channel.BasicQos(prefetchSize: 0, prefetchCount: 1, global: false);
-
-        _logger.LogInformation("Đã khởi tạo xong RabbitMQ Topology cho Queue Worker.");
+        _logger.LogInformation("Đã khởi tạo xong Topology RabbitMQ cho Queue Worker.");
     }
 
     public override void Dispose()
