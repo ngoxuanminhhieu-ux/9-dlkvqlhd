@@ -3,12 +3,54 @@ const NOTIFICATION_HUB_URL = "http://localhost:5003/hubs/queue-notification";
 
 let doctorsList = [];
 let selectedDoctorId = null;
+let previousDoctorId = null;
 let signalrConnection = null;
 
 document.addEventListener("DOMContentLoaded", () => {
     fetchDoctors();
     initSignalR();
 });
+
+function showToast(message, type = "info") {
+    const container = document.getElementById("toast-container");
+    if (!container) return;
+
+    const toast = document.createElement("div");
+    toast.className = `toast toast-${type}`;
+    toast.textContent = message;
+    container.appendChild(toast);
+
+    setTimeout(() => {
+        toast.classList.add("toast-hide");
+        setTimeout(() => toast.remove(), 300);
+    }, 4000);
+}
+
+function appendEventLog(text) {
+    const logContainer = document.getElementById("realtime-event-log");
+    if (!logContainer) return;
+
+    if (logContainer.children.length === 1 && logContainer.children[0].textContent.includes("Đang chờ sự kiện")) {
+        logContainer.innerHTML = "";
+    }
+
+    const item = document.createElement("div");
+    item.className = "event-log-item";
+    const time = new Date().toLocaleTimeString("vi-VN");
+    item.innerHTML = `<b>[${time}]</b> ${text}`;
+    logContainer.prepend(item);
+
+    while (logContainer.children.length > 20) {
+        logContainer.removeChild(logContainer.lastChild);
+    }
+}
+
+function clearEventLog() {
+    const logContainer = document.getElementById("realtime-event-log");
+    if (logContainer) {
+        logContainer.innerHTML = '<div class="event-log-item" style="color: #94a3b8;">Đã xóa nhật ký sự kiện.</div>';
+    }
+}
 
 // 1. Tải danh sách bác sĩ
 async function fetchDoctors() {
@@ -33,6 +75,7 @@ async function fetchDoctors() {
         }
     } catch (err) {
         console.warn("Lỗi tải bác sĩ:", err.message);
+        showToast("Không kết nối được Appointment API (port 5001).", "error");
     }
 }
 
@@ -40,6 +83,7 @@ function onDoctorChanged() {
     const docId = document.getElementById("doctorSelect").value;
     if (!docId) return;
 
+    previousDoctorId = selectedDoctorId;
     selectedDoctorId = parseInt(docId);
     const doctor = doctorsList.find(d => d.id === selectedDoctorId);
     if (doctor) {
@@ -49,7 +93,10 @@ function onDoctorChanged() {
     loadQueueStatus();
 
     if (signalrConnection && signalrConnection.state === signalR.HubConnectionState.Connected) {
-        signalrConnection.invoke("JoinDoctorQueueGroup", selectedDoctorId.toString());
+        if (previousDoctorId && previousDoctorId !== selectedDoctorId) {
+            signalrConnection.invoke("LeaveDoctorQueueGroup", previousDoctorId.toString()).catch(() => {});
+        }
+        signalrConnection.invoke("JoinDoctorQueueGroup", selectedDoctorId.toString()).catch(() => {});
     }
 }
 
@@ -104,10 +151,13 @@ async function callNext() {
             body: JSON.stringify({ action: "CallNext", changedBy: "Doctor" })
         });
 
-        if (!res.ok) throw new Error("Thao tác thất bại.");
+        const resData = await res.json();
+        if (!res.ok) throw new Error(resData.message || "Thao tác thất bại.");
+
+        showToast(resData.message || "Đã gọi lượt tiếp theo.", "success");
         await loadQueueStatus();
     } catch (err) {
-        alert("Lỗi: " + err.message);
+        showToast("Lỗi: " + err.message, "error");
     }
 }
 
@@ -121,13 +171,13 @@ async function completeServing() {
             body: JSON.stringify({ action: "Complete", changedBy: "Doctor" })
         });
 
-        if (!res.ok) {
-            const errData = await res.json();
-            throw new Error(errData.message || "Thao tác thất bại.");
-        }
+        const resData = await res.json();
+        if (!res.ok) throw new Error(resData.message || "Thao tác thất bại.");
+
+        showToast(resData.message || "Đã hoàn thành ca khám.", "success");
         await loadQueueStatus();
     } catch (err) {
-        alert("Thông báo: " + err.message);
+        showToast("Thông báo: " + err.message, "error");
     }
 }
 
@@ -141,13 +191,23 @@ async function markNoShow() {
             body: JSON.stringify({ action: "NoShow", changedBy: "Doctor" })
         });
 
-        if (!res.ok) {
-            const errData = await res.json();
-            throw new Error(errData.message || "Thao tác thất bại.");
-        }
+        const resData = await res.json();
+        if (!res.ok) throw new Error(resData.message || "Thao tác thất bại.");
+
+        showToast(resData.message || "Đã đánh dấu vắng mặt.", "info");
         await loadQueueStatus();
     } catch (err) {
-        alert("Thông báo: " + err.message);
+        showToast("Thông báo: " + err.message, "error");
+    }
+}
+
+function setConnectionStatus(connected, label) {
+    const dot = document.getElementById("realtime-dot");
+    const text = document.getElementById("realtime-text");
+    if (dot) dot.style.background = connected ? "#16a34a" : "#94a3b8";
+    if (text) {
+        text.style.color = connected ? "#16a34a" : "#94a3b8";
+        text.textContent = label;
     }
 }
 
@@ -160,21 +220,39 @@ function initSignalR() {
         .withAutomaticReconnect()
         .build();
 
+    signalrConnection.onreconnecting(() => setConnectionStatus(false, "Reconnecting..."));
+    signalrConnection.onreconnected(() => {
+        setConnectionStatus(true, "Realtime Connected");
+        if (selectedDoctorId) {
+            signalrConnection.invoke("JoinDoctorQueueGroup", selectedDoctorId.toString()).catch(() => {});
+        }
+    });
+    signalrConnection.onclose(() => setConnectionStatus(false, "Disconnected"));
+
     signalrConnection.on("ReceiveQueueUpdate", (data) => {
         console.log(">>> [DOCTOR SCREEN REALTIME EVENT]", data);
         loadQueueStatus();
+
+        try {
+            const parsed = typeof data.rawMessage === "string" ? JSON.parse(data.rawMessage) : data;
+            const msg = parsed?.data?.message || `Sự kiện ${data.routingKey}`;
+            appendEventLog(`<b>${data.routingKey}</b>: ${msg}`);
+        } catch {
+            appendEventLog(`Nhận cập nhật hàng đợi (${data.routingKey || "SignalR"})`);
+        }
     });
 
     signalrConnection.start()
         .then(() => {
             console.log("Doctor screen connected to SignalR Hub!");
+            setConnectionStatus(true, "Realtime Connected");
+            appendEventLog("Kết nối thành công tới SignalR Notification Hub.");
             if (selectedDoctorId) {
-                signalrConnection.invoke("JoinDoctorQueueGroup", selectedDoctorId.toString());
+                signalrConnection.invoke("JoinDoctorQueueGroup", selectedDoctorId.toString()).catch(() => {});
             }
         })
         .catch(err => {
             console.warn("SignalR Warning:", err.message);
-            document.getElementById("realtime-dot").style.background = "#94a3b8";
-            document.getElementById("realtime-text").textContent = "Polling Mode";
+            setConnectionStatus(false, "Polling Mode");
         });
 }

@@ -74,8 +74,10 @@ PTUDPT-DA/
 │   │   └── postman/                    # Collection Postman tuần 4
 │   ├── tuan-5/
 │   │   └── QUEUE_WORKER_TUAN_5.md      # Báo cáo Queue Worker & cấp số tự động (Idempotent + Lock)
-│   └── tuan-6/
-│       └── NOTIFICATION_SERVICE_SIGNALR_TUAN_6.md # Báo cáo Notification Service & SignalR Realtime
+│   ├── tuan-6/
+│   │   └── NOTIFICATION_SERVICE_SIGNALR_TUAN_6.md # Báo cáo Notification Service & SignalR Realtime
+│   └── tuan-7/
+│       └── GIAO_DIEN_VA_TICH_HOP_TUAN_7.md # Báo cáo giao diện Bệnh nhân, Bác sĩ & E2E Realtime
 ├── postman/
 │   └── ClinicQueue_API_Collection.json # Bộ test Postman tự động toàn diện
 ├── src/

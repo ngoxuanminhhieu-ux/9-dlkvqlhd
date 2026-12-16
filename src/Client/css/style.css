@@ -244,6 +244,53 @@ header h1 {
 .badge-serving { background: #dcfce7; color: #15803d; }
 .badge-completed { background: #f1f5f9; color: #475569; }
 .badge-cancelled { background: #fee2e2; color: #b91c1c; }
+.badge-noshow { background: #fce7f3; color: #9d174d; }
+
+/* Toast Notifications */
+.toast-container {
+    position: fixed;
+    top: 1.25rem;
+    right: 1.25rem;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    max-width: 360px;
+}
+
+.toast {
+    padding: 0.85rem 1.1rem;
+    border-radius: 10px;
+    color: white;
+    font-size: 0.9rem;
+    font-weight: 500;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+    transition: all 0.3s ease;
+    background: #0f172a;
+}
+
+.toast-success { background: #16a34a; }
+.toast-info { background: #0284c7; }
+.toast-error { background: #dc2626; }
+.toast-hide { opacity: 0; transform: translateX(30px); }
+
+/* Realtime Event Log */
+.event-log-list {
+    max-height: 220px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.event-log-item {
+    font-size: 0.85rem;
+    padding: 0.55rem 0.75rem;
+    background: #f8fafc;
+    border-left: 3px solid var(--primary);
+    border-radius: 6px;
+    color: #334155;
+}
 
 /* Doctor Queue Board */
 .queue-board-serving {

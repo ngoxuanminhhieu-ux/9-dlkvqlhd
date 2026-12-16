@@ -17,6 +17,8 @@
         </div>
     </header>
 
+    <div id="toast-container" class="toast-container"></div>
+
     <div class="container">
         <div class="grid">
             <!-- Cột trái: Form đặt lịch khám -->
@@ -24,9 +26,17 @@
                 <div class="card">
                     <div class="card-title">📝 Đặt lịch khám bệnh trực tuyến</div>
 
+                    <!-- 0. Lọc chuyên khoa -->
+                    <div class="form-group">
+                        <label for="specialtyFilter">Lọc theo Chuyên khoa</label>
+                        <select id="specialtyFilter" class="form-control" onchange="onSpecialtyFilterChanged()">
+                            <option value="">-- Tất cả chuyên khoa --</option>
+                        </select>
+                    </div>
+
                     <!-- 1. Chọn Bác sĩ -->
                     <div class="form-group">
-                        <label for="doctorSelect">1. Chọn Bác sĩ & Chuyên khoa (*)</label>
+                        <label for="doctorSelect">1. Chọn Bác sĩ & Phòng khám (*)</label>
                         <select id="doctorSelect" class="form-control" onchange="onDoctorChanged()">
                             <option value="">-- Đang tải danh sách bác sĩ... --</option>
                         </select>
@@ -82,8 +92,17 @@
                 </div>
             </div>
 
-            <!-- Cột phải: Phiếu số thứ tự & Theo dõi hàng đợi Realtime -->
+            <!-- Cột phải: Tra cứu, Phiếu số thứ tự & Theo dõi hàng đợi Realtime -->
             <div>
+                <!-- Tra cứu lịch hẹn bằng mã -->
+                <div class="card">
+                    <div class="card-title">🔍 Tra cứu lịch hẹn</div>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <input type="text" id="lookupApptId" class="form-control" placeholder="Nhập mã lịch hẹn (UUID)...">
+                        <button class="btn btn-outline" onclick="lookupAppointment()" style="white-space: nowrap;">Tra cứu</button>
+                    </div>
+                </div>
+
                 <!-- Phiếu số thứ tự (Sau khi đặt lịch) -->
                 <div id="ticket-card" class="card" style="display: none;">
                     <div class="card-title">
@@ -101,7 +120,7 @@
                     <div style="font-size: 0.85rem; color: #64748b; line-height: 1.6; margin-bottom: 1rem;">
                         <div>Bệnh nhân: <b id="ticket-patient">-</b></div>
                         <div>Khung giờ hẹn: <b id="ticket-time">-</b></div>
-                        <div>Mã lịch hẹn: <span id="ticket-appt-id" style="font-family: monospace;">-</span></div>
+                        <div>Mã lịch hẹn: <span id="ticket-appt-id" style="font-family: monospace; user-select: all;">-</span></div>
                     </div>
 
                     <button id="btn-cancel-appt" class="btn btn-outline" style="width: 100%; color: var(--danger);" onclick="cancelCurrentAppointment()">
