@@ -76,8 +76,12 @@ PTUDPT-DA/
 │   │   └── QUEUE_WORKER_TUAN_5.md      # Báo cáo Queue Worker & cấp số tự động (Idempotent + Lock)
 │   ├── tuan-6/
 │   │   └── NOTIFICATION_SERVICE_SIGNALR_TUAN_6.md # Báo cáo Notification Service & SignalR Realtime
-│   └── tuan-7/
-│       └── GIAO_DIEN_VA_TICH_HOP_TUAN_7.md # Báo cáo giao diện Bệnh nhân, Bác sĩ & E2E Realtime
+│   ├── tuan-7/
+│   │   └── GIAO_DIEN_VA_TICH_HOP_TUAN_7.md # Báo cáo giao diện Bệnh nhân, Bác sĩ & E2E Realtime
+│   └── tuan-8/
+│       └── KIEM_THU_TOI_UU_TUAN_8.md       # Báo cáo tối ưu Index, Health Check, DLQ & Load Test
+├── scripts/
+│   └── load-test-week8.ps1                 # Script PowerShell kiểm thử tải & DLQ Tuần 8
 ├── postman/
 │   └── ClinicQueue_API_Collection.json # Bộ test Postman tự động toàn diện
 ├── src/
@@ -100,7 +104,7 @@ PTUDPT-DA/
 │       ├── css/style.css               # Thiết kế giao diện hiện đại
 │       └── js/                         # Logic tương tác REST API & SignalR Client
 └── tests/
-    ├── AppointmentApi.Tests/           # Bộ kiểm thử tự động Appointment API (19/19 tests passed)
+    ├── AppointmentApi.Tests/           # Bộ kiểm thử tự động Appointment API (23/23 tests passed)
     │   ├── DoctorsControllerTests.cs
     │   ├── AppointmentsControllerTests.cs
     │   ├── QueuesControllerTests.cs

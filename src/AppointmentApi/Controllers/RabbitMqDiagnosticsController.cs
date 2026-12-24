@@ -151,6 +151,40 @@ public class RabbitMqDiagnosticsController : ControllerBase
             payload
         });
     }
+
+    /// <summary>
+    /// Gửi thông điệp lỗi cấu trúc (Poison Message) vào queue.process.queue để kiểm chứng cơ chế Dead Letter Queue (DLQ).
+    /// </summary>
+    [HttpPost("test-dlq")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+    public IActionResult PublishPoisonMessageForDlq()
+    {
+        var poisonPayload = new
+        {
+            eventId = Guid.NewGuid(),
+            eventType = "InvalidPoisonEvent",
+            note = "Message cố tình thiếu AppointmentId và DoctorId để kiểm thử Dead Letter Queue (queue.dlq)"
+        };
+
+        var success = _producer.PublishTestMessage("appointment.requested", poisonPayload);
+        if (!success)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new
+            {
+                success = false,
+                message = "Không thể publish poison message vì RabbitMQ chưa sẵn sàng."
+            });
+        }
+
+        return Ok(new
+        {
+            success = true,
+            targetQueue = RabbitMqTopologyInitializer.QueueProcessQueue,
+            expectedDlq = RabbitMqTopologyInitializer.DeadLetterQueue,
+            message = "Đã gửi Poison Message vào appointment.requested. QueueWorker sẽ Nack (requeue=false) và chuyển vào queue.dlq."
+        });
+    }
 }
 
 public class TestPublishRequest

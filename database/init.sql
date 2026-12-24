@@ -79,8 +79,10 @@ CREATE TABLE queue_logs (
 -- CHỈ MỤC TỐI ƯU TRUY VẤN PHÂN TÁN
 CREATE INDEX idx_appointments_doctor_status ON appointments(doctor_id, status);
 CREATE INDEX idx_appointments_queue_number ON appointments(doctor_id, queue_number);
+CREATE INDEX idx_appointments_doctor_created_queue ON appointments(doctor_id, created_at, queue_number);
 CREATE INDEX idx_time_slots_doctor_date ON time_slots(doctor_id, slot_date);
 CREATE INDEX idx_queue_logs_doctor_id ON queue_logs(doctor_id);
+CREATE INDEX idx_queue_logs_appointment_id ON queue_logs(appointment_id);
 
 -- ============================================================================
 -- DỮ LIỆU MẪU (SEED DATA)

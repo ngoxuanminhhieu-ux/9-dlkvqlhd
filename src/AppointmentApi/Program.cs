@@ -59,6 +59,22 @@ app.UseCors("AllowAll");
 app.UseAuthorization();
 app.MapControllers();
 
+app.MapGet("/health", async (AppDbContext db, IRabbitMqPersistentConnection rabbitMq) =>
+{
+    var dbConnected = await db.Database.CanConnectAsync();
+    var mqConnected = rabbitMq.IsConnected;
+    var status = dbConnected && mqConnected ? "Healthy" : "Degraded";
+
+    return Results.Ok(new
+    {
+        service = "AppointmentApi",
+        status,
+        database = dbConnected ? "Connected" : "Disconnected",
+        rabbitMq = mqConnected ? "Connected" : "Disconnected",
+        timestamp = DateTime.UtcNow
+    });
+});
+
 // Khởi tạo Database và Seed Data tự động khi khởi động
 using (var scope = app.Services.CreateScope())
 {

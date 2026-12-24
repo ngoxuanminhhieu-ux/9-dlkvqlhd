@@ -220,4 +220,69 @@ public class AppointmentsControllerTests : IDisposable
         Assert.Equal("Hoàng Văn E", res.PatientName);
         Assert.Equal(5, res.QueueNumber);
     }
+
+    [Fact]
+    public async Task CreateAppointment_MultipleBookingsUntilCapacity_MarksSlotUnavailable()
+    {
+        // Arrange: slot 1 has MaxCapacity = 5
+        _producerMock.Setup(p => p.PublishAppointmentRequested(It.IsAny<AppointmentRequestedEvent>()))
+                     .Returns(true);
+
+        for (int i = 1; i <= 5; i++)
+        {
+            var req = new CreateAppointmentRequest
+            {
+                FullName = $"Bệnh nhân {i}",
+                Phone = $"090000000{i}",
+                DoctorId = 1,
+                TimeSlotId = 1
+            };
+            var res = await _controller.CreateAppointment(req);
+            Assert.IsType<CreatedAtActionResult>(res.Result);
+        }
+
+        // Verify slot is now full and unavailable
+        var slot = await _context.TimeSlots.FindAsync(1);
+        Assert.NotNull(slot);
+        Assert.Equal(5, slot.CurrentBookings);
+        Assert.False(slot.IsAvailable);
+
+        // 6th booking must fail
+        var overflowReq = new CreateAppointmentRequest
+        {
+            FullName = "Bệnh nhân 6",
+            Phone = "0900000006",
+            DoctorId = 1,
+            TimeSlotId = 1
+        };
+        var overflowRes = await _controller.CreateAppointment(overflowReq);
+        Assert.IsType<BadRequestObjectResult>(overflowRes.Result);
+    }
+
+    [Fact]
+    public async Task CancelAppointment_WhenAlreadyCompleted_ReturnsBadRequest()
+    {
+        // Arrange
+        var patient = new Patient { FullName = "Bệnh nhân F", Phone = "0944444444" };
+        _context.Patients.Add(patient);
+        _context.SaveChanges();
+
+        var apptId = Guid.NewGuid();
+        _context.Appointments.Add(new Appointment
+        {
+            Id = apptId,
+            PatientId = patient.Id,
+            DoctorId = 1,
+            TimeSlotId = 1,
+            QueueNumber = 3,
+            Status = AppointmentStatus.Completed.ToString()
+        });
+        _context.SaveChanges();
+
+        // Act
+        var result = await _controller.CancelAppointment(apptId, "Hủy muộn");
+
+        // Assert
+        Assert.IsType<BadRequestObjectResult>(result);
+    }
 }

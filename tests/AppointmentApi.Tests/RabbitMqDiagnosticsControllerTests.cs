@@ -109,4 +109,37 @@ public class RabbitMqDiagnosticsControllerTests
         var objResult = Assert.IsType<ObjectResult>(result);
         Assert.Equal(503, objResult.StatusCode);
     }
+
+    [Fact]
+    public void PublishPoisonMessageForDlq_WhenSuccessful_ReturnsOkWithDlqInfo()
+    {
+        // Arrange
+        _mockProducer.Setup(p => p.PublishTestMessage("appointment.requested", It.IsAny<object>()))
+                     .Returns(true);
+
+        // Act
+        var result = _controller.PublishPoisonMessageForDlq();
+
+        // Assert
+        var okResult = Assert.IsType<OkObjectResult>(result);
+        var json = System.Text.Json.JsonSerializer.Serialize(okResult.Value);
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        Assert.True(doc.RootElement.GetProperty("success").GetBoolean());
+        Assert.Equal("queue.dlq", doc.RootElement.GetProperty("expectedDlq").GetString());
+    }
+
+    [Fact]
+    public void PublishPoisonMessageForDlq_WhenBrokerDown_Returns503ServiceUnavailable()
+    {
+        // Arrange
+        _mockProducer.Setup(p => p.PublishTestMessage(It.IsAny<string>(), It.IsAny<object>()))
+                     .Returns(false);
+
+        // Act
+        var result = _controller.PublishPoisonMessageForDlq();
+
+        // Assert
+        var objResult = Assert.IsType<ObjectResult>(result);
+        Assert.Equal(503, objResult.StatusCode);
+    }
 }
