@@ -1,4 +1,6 @@
 # HỆ THỐNG ĐẶT LỊCH KHÁM VÀ QUẢN LÝ HÀNG ĐỢI (CLINIC APPOINTMENT & QUEUE MANAGEMENT SYSTEM)
+> **Sinh viên thực hiện:** Ngô Xuân Minh Hiếu  
+> **Mã sinh viên:** DTC245200268  
 > **Môn học:** Phát triển ứng dụng phân tán (Distributed Application Development - PTUDPT-DA)  
 > **Đề tài:** 09  
 > **Thời gian:** 9 Tuần  
