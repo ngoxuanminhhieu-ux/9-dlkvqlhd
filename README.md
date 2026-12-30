@@ -2,7 +2,7 @@
 > **Sinh viên thực hiện:** Ngô Xuân Minh Hiếu  
 > **Mã sinh viên:** DTC245200268  
 > **Môn học:** Phát triển ứng dụng phân tán (Distributed Application Development - PTUDPT-DA)  
-> **Đề tài:** 09  
+> **Đề tài 09:** Hệ thống đặt lịch khám và quản lý hàng đợi (Clinic Appointment & Queue Management System)  
 > **Thời gian:** 9 Tuần  
 > **Kiến trúc:** Microservices / Event-Driven Architecture (RabbitMQ + PostgreSQL + ASP.NET Core 8 + SignalR)
 
