@@ -80,8 +80,11 @@ PTUDPT-DA/
 │   │   └── NOTIFICATION_SERVICE_SIGNALR_TUAN_6.md # Báo cáo Notification Service & SignalR Realtime
 │   ├── tuan-7/
 │   │   └── GIAO_DIEN_VA_TICH_HOP_TUAN_7.md # Báo cáo giao diện Bệnh nhân, Bác sĩ & E2E Realtime
-│   └── tuan-8/
-│       └── KIEM_THU_TOI_UU_TUAN_8.md       # Báo cáo tối ưu Index, Health Check, DLQ & Load Test
+│   ├── tuan-8/
+│   │   └── KIEM_THU_TOI_UU_TUAN_8.md       # Báo cáo tối ưu Index, Health Check, DLQ & Load Test
+│   └── tuan-9/
+│       ├── BAO_CAO_TONG_KET_DE_TAI_09.md   # Báo cáo tổng kết dự án Đề tài 09
+│       └── KICH_BAN_DEMO_VA_SLIDE.md       # Đề cương Slide & Kịch bản Demo nghiệm thu
 ├── scripts/
 │   └── load-test-week8.ps1                 # Script PowerShell kiểm thử tải & DLQ Tuần 8
 ├── postman/
@@ -141,9 +144,21 @@ PTUDPT-DA/
 
 ## 5. Hướng dẫn khởi chạy hệ thống
 
-### 5.1. Khởi động CSDL & Message Broker (Docker Compose)
+### Cách 1: Chạy toàn bộ hệ thống bằng 1 lệnh Docker Compose (Khuyên dùng)
 ```bash
-docker compose up -d
+docker compose up -d --build
+```
+Sau khi khởi động xong:
+- **Giao diện Bệnh nhân:** `http://localhost:3000/index.html`
+- **Giao diện Bác sĩ:** `http://localhost:3000/doctor.html`
+- **Appointment API (Swagger):** `http://localhost:5001`
+- **Notification Service (Swagger):** `http://localhost:5003/swagger`
+- **RabbitMQ Management UI:** `http://localhost:15672` (`guest` / `guest`)
+
+### Cách 2: Chạy môi trường phát triển (.NET Local + Docker Hạ tầng)
+#### 5.1. Khởi động CSDL & Message Broker (Docker Compose)
+```bash
+docker compose up -d postgres rabbitmq
 ```
 - **PostgreSQL:** `localhost:5432` (Database: `clinic_queue_db`, User: `postgres`, Pass: `postgres123`)
 - **RabbitMQ Broker:** `localhost:5672`

@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+**/.vs/
+**/.vscode/
+**/.git/
+**/TestResults/
+*.user
+*.suo
+docs/
+tests/
+scripts/
+postman/

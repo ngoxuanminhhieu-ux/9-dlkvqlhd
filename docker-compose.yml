@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # 1. Cơ sở dữ liệu tập trung PostgreSQL 16 cho Đề tài 09
   postgres:
@@ -39,6 +37,79 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  # 3. Appointment API (REST API - Port 5001)
+  appointment-api:
+    build:
+      context: .
+      dockerfile: src/AppointmentApi/Dockerfile
+    container_name: clinic_appointment_api
+    restart: always
+    ports:
+      - "5001:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=clinic_queue_db;Username=postgres;Password=postgres
+      RabbitMQ__Host: rabbitmq
+      RabbitMQ__Port: 5672
+      RabbitMQ__Username: guest
+      RabbitMQ__Password: guest
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  # 4. Queue Worker (Background Service cấp số thứ tự)
+  queue-worker:
+    build:
+      context: .
+      dockerfile: src/QueueWorker/Dockerfile
+    container_name: clinic_queue_worker
+    restart: always
+    environment:
+      ConnectionStrings__DefaultConnection: Host=postgres;Port=5432;Database=clinic_queue_db;Username=postgres;Password=postgres
+      RabbitMQ__Host: rabbitmq
+      RabbitMQ__Port: 5672
+      RabbitMQ__Username: guest
+      RabbitMQ__Password: guest
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  # 5. Notification Service (SignalR Realtime Hub - Port 5003)
+  notification-service:
+    build:
+      context: .
+      dockerfile: src/NotificationService/Dockerfile
+    container_name: clinic_notification_service
+    restart: always
+    ports:
+      - "5003:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      RabbitMQ__Host: rabbitmq
+      RabbitMQ__Port: 5672
+      RabbitMQ__Username: guest
+      RabbitMQ__Password: guest
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  # 6. Web Client (Nginx Static UI - Port 3000)
+  client-web:
+    build:
+      context: .
+      dockerfile: src/Client/Dockerfile
+    container_name: clinic_client_web
+    restart: always
+    ports:
+      - "3000:80"
+    depends_on:
+      - appointment-api
+      - notification-service
 
 volumes:
   pgdata:
